@@ -174,6 +174,16 @@ def analyze_strip(img, rows=8):
             note(f"{label} row{r} RGB", row.tobytes(), strict=False)
             for ci, cname in enumerate("RGB"):
                 note(f"{label} row{r} {cname}", row[:, ci].tobytes(), strict=False)
+            # Payload pixels are often sparse against a flat background, so the
+            # bytes are never adjacent and a scan of the raw stream cannot match.
+            # Drop the background and re-read only the deviating pixels.
+            bg = collections.Counter(map(tuple, row)).most_common(1)[0][0]
+            marked = [tuple(int(v) for v in p) for p in row
+                      if tuple(int(v) for v in p) != bg]
+            if 4 <= len(marked) < len(row):
+                for ci, cname in enumerate("RGB"):
+                    note(f"{label} row{r} {cname} (bg {bg} removed)",
+                         bytes(p[ci] for p in marked), strict=False)
         note(f"{label} band RGB", band.tobytes(), strict=False)
 
 
