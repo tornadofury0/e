@@ -154,6 +154,29 @@ def analyze_pixels(img, raw):
     print("raw sweep done")
 
 
+def analyze_strip(img, rows=8):
+    """Decode anomalous edge rows in isolation.
+
+    A few-pixel-tall band of structured noise outside the visible design is a
+    common payload location, and treating it separately keeps it from being
+    diluted by the bulk of the image.
+    """
+    hr(f"EDGE STRIP (first/last {rows} rows, isolated)")
+    rgb = np.array(img.convert("RGB"))
+    h = rgb.shape[0]
+    for label, band in (("top", rgb[:rows]), ("bottom", rgb[max(0, h - rows):])):
+        for r in range(band.shape[0]):
+            row = band[r]
+            uniq = len(set(map(tuple, row)))
+            print(f"  {label} row {r}: {uniq} unique colors, first 12 px "
+                  f"{[tuple(int(v) for v in p) for p in row[:12]]}")
+            # Each channel read as a byte stream, plus RGB triples.
+            note(f"{label} row{r} RGB", row.tobytes(), strict=False)
+            for ci, cname in enumerate("RGB"):
+                note(f"{label} row{r} {cname}", row[:, ci].tobytes(), strict=False)
+        note(f"{label} band RGB", band.tobytes(), strict=False)
+
+
 def analyze_xor(raw):
     hr("SINGLE-BYTE XOR over raw file")
     arr = np.frombuffer(raw, dtype=np.uint8)
@@ -172,6 +195,7 @@ def main():
     try:
         img = Image.open(path)
         analyze_pixels(img, raw)
+        analyze_strip(img)
     except Exception as e:
         print(f"pixel analysis failed: {e}")
     analyze_xor(raw)
